@@ -184,6 +184,55 @@ function useLocalizedTitle() {
   return title;
 }
 
+// Page title: page 1 edits the schedule title (which every page shows by
+// default); any other page can be given its own title, and clearing it goes
+// back to the schedule title.
+function usePageTitle(pageIdx: number) {
+  const scheduleTitle = useLocalizedTitle();
+  const own = useScheduleState((s) => s.pages[pageIdx]?.title);
+  return own !== undefined && own !== "" ? own : scheduleTitle;
+}
+
+function EditableTitle({ pageIdx, className }: { pageIdx: number; className: string }) {
+  const shown = usePageTitle(pageIdx);
+  const scheduleTitle = useLocalizedTitle();
+  const setTitle = useScheduleState((s) => s.setTitle);
+  const setPageTitle = useScheduleState((s) => s.setPageTitle);
+  const exporting = useScheduleState((s) => s.exporting);
+
+  const commit = (raw: string) => {
+    const text = raw.replace(/\s+/g, " ").trim();
+    if (text === shown) return;
+    if (pageIdx === 0) {
+      setTitle(text);
+    } else {
+      setPageTitle(pageIdx, !text || text === scheduleTitle ? undefined : text);
+    }
+  };
+
+  if (exporting) return <h2 className={className}>{shown}</h2>;
+
+  return (
+    <h2
+      key={shown}
+      contentEditable
+      suppressContentEditableWarning
+      spellCheck={false}
+      title="Click to edit title"
+      onPointerDown={(e) => e.stopPropagation()}
+      onBlur={(e) => commit(e.currentTarget.textContent || "")}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); }
+        if (e.key === "Escape") { e.currentTarget.textContent = shown; e.currentTarget.blur(); }
+      }}
+      className={`${className} cursor-text outline-none rounded-md hover:bg-[#5A8A3C]/5 focus:bg-white focus:shadow-[inset_0_0_0_2px_#7A8F5E] px-1`}
+    >
+      {shown}
+    </h2>
+  );
+}
+
 function DailyDropSlot({ slotIdx, pageIdx, justDropped, onEmptySlotTap }: { slotIdx: number; pageIdx: number; justDropped: boolean; onEmptySlotTap?: () => void }) {
   const pages = useScheduleState((s) => s.pages);
   const removeCard = useScheduleState((s) => s.removeCard);
@@ -378,7 +427,6 @@ function DailyPage({ pageIdx, justDroppedSlot, onEmptySlotTap }: { pageIdx: numb
   const language = useScheduleState((s) => s.language);
   const spec = getDailySpec(cardType, gridCols);
   const scheduleTypeLabel = SCHEDULE_TYPE_LABELS[scheduleType] || scheduleType;
-  const shownTitle = useLocalizedTitle();
 
   return (
     <div
@@ -388,11 +436,7 @@ function DailyPage({ pageIdx, justDroppedSlot, onEmptySlotTap }: { pageIdx: numb
     >
       <div className="shrink-0 grid grid-cols-[1fr_auto_1fr] items-end pb-2.5 mb-2.5">
         <div className="col-start-2">
-          {shownTitle ? (
-            <h2 className="font-serif text-[30px] text-[#5A8A3C] leading-snug text-center">{shownTitle}</h2>
-          ) : (
-            <h2 className="font-serif text-[30px] text-[#CCC] leading-snug text-center">Untitled</h2>
-          )}
+          <EditableTitle pageIdx={pageIdx} className="font-serif text-[30px] text-[#5A8A3C] leading-snug text-center" />
         </div>
         <div className="col-start-3 justify-self-end">
           <span className="text-[12px] tracking-wider text-[#8A8480] border border-border px-2.5 py-1 font-medium">{LANGUAGES[language] || language}</span>
@@ -417,7 +461,6 @@ function WeeklyPage({ pageIdx, justDroppedSlot }: { pageIdx: number; justDropped
   const language = useScheduleState((s) => s.language);
   const weekMode = useScheduleState((s) => s.weekMode);
   const scheduleTypeLabel = SCHEDULE_TYPE_LABELS[scheduleType] || scheduleType;
-  const shownTitle = useLocalizedTitle();
 
   const localizedDays = useCanvasStrings().days;
   const days = weekMode === "weekdays" ? localizedDays.slice(1, 6) : [...localizedDays];
@@ -430,11 +473,7 @@ function WeeklyPage({ pageIdx, justDroppedSlot }: { pageIdx: number; justDropped
       style={{ width: A4_LANDSCAPE.width, height: A4_LANDSCAPE.height, padding: "28px 32px 24px" }}
     >
       <div className="text-center pb-3 border-b border-[#C5D2B8] mb-3 shrink-0">
-        {shownTitle ? (
-          <h2 className="font-serif text-[30px] text-[#5A8A3C] leading-snug">{shownTitle}</h2>
-        ) : (
-          <h2 className="font-serif text-[30px] text-[#CCC] leading-snug">Untitled</h2>
-        )}
+        <EditableTitle pageIdx={pageIdx} className="font-serif text-[30px] text-[#5A8A3C] leading-snug" />
       </div>
       <div className="flex-1 min-h-0 grid border border-[#C5D2B8] rounded-sm overflow-hidden" style={{ gridTemplateColumns: `repeat(${days.length}, 1fr)` }}>
         {dayKeys.map((key, idx) => (
@@ -542,7 +581,6 @@ function TimetableColumn({
 }
 
 function TimetablePage({ pageIdx, justDroppedSlot }: { pageIdx: number; justDroppedSlot: string | null }) {
-  const shownTitle = useLocalizedTitle();
   const [dayA, dayB] = TIMETABLE_PAGE_DAYS[pageIdx] || [1, 2];
 
   return (
@@ -552,11 +590,7 @@ function TimetablePage({ pageIdx, justDroppedSlot }: { pageIdx: number; justDrop
       style={{ width: A4_PORTRAIT.width, height: A4_PORTRAIT.height, padding: "28px 32px 24px" }}
     >
       <div className="text-center pb-3 border-b border-[#C5D2B8] mb-3 shrink-0">
-        {shownTitle ? (
-          <h2 className="font-serif text-[30px] text-[#5A8A3C] leading-snug">{shownTitle}</h2>
-        ) : (
-          <h2 className="font-serif text-[30px] text-[#CCC] leading-snug">Untitled</h2>
-        )}
+        <EditableTitle pageIdx={pageIdx} className="font-serif text-[30px] text-[#5A8A3C] leading-snug" />
       </div>
       <div className="flex-1 min-h-0 grid grid-cols-2 gap-4">
         <TimetableColumn colIdx={0} dayIdx={dayA} pageIdx={pageIdx} justDroppedSlot={justDroppedSlot} />
@@ -568,7 +602,6 @@ function TimetablePage({ pageIdx, justDroppedSlot }: { pageIdx: number; justDrop
 }
 
 function MiniSchedulePage({ pageIdx, justDroppedSlot, onEmptySlotTap }: { pageIdx: number; justDroppedSlot: string | null; onEmptySlotTap?: () => void }) {
-  const shownTitle = useLocalizedTitle();
   const pages = useScheduleState((s) => s.pages);
   const removeCard = useScheduleState((s) => s.removeCard);
   const language = useScheduleState((s) => s.language);
@@ -599,7 +632,7 @@ function MiniSchedulePage({ pageIdx, justDroppedSlot, onEmptySlotTap }: { pageId
       }}
     >
       <div className="text-center pb-3 border-b border-[#C5D2B8] mb-4 shrink-0">
-        <h2 className="font-serif text-[34px] text-[#5A8A3C] leading-snug">{shownTitle}</h2>
+        <EditableTitle pageIdx={pageIdx} className="font-serif text-[34px] text-[#5A8A3C] leading-snug" />
       </div>
 
       {/* One big column, centered with margins either side — not full width */}
@@ -766,7 +799,6 @@ function CustomPage({ pageIdx, justDroppedSlot }: { pageIdx: number; justDropped
   const scheduleType = useScheduleState((s) => s.scheduleType);
   const customColNames = useScheduleState((s) => s.customColNames);
   const scheduleTypeLabel = SCHEDULE_TYPE_LABELS[scheduleType] || scheduleType;
-  const shownTitle = useLocalizedTitle();
   const customT = useCanvasStrings();
 
   const colCount = customColNames.length;
@@ -778,11 +810,7 @@ function CustomPage({ pageIdx, justDroppedSlot }: { pageIdx: number; justDropped
       style={{ width: A4_LANDSCAPE.width, height: A4_LANDSCAPE.height, padding: "28px 32px 24px" }}
     >
       <div className="text-center pb-3 border-b border-[#C5D2B8] mb-3 shrink-0">
-        {shownTitle ? (
-          <h2 className="font-serif text-[30px] text-[#5A8A3C] leading-snug">{shownTitle}</h2>
-        ) : (
-          <h2 className="font-serif text-[30px] text-[#CCC] leading-snug">Untitled</h2>
-        )}
+        <EditableTitle pageIdx={pageIdx} className="font-serif text-[30px] text-[#5A8A3C] leading-snug" />
       </div>
       <div className="flex-1 min-h-0 grid border border-[#C5D2B8] rounded-sm overflow-hidden" style={{ gridTemplateColumns: `repeat(${colCount}, 1fr)` }}>
         {customColNames.map((name, idx) => (
@@ -906,7 +934,6 @@ function FirstThenPage({ pageIdx, onEmptySlotTap }: { pageIdx: number; justDropp
   const labels = n === 4 ? [ftT.first, ftT.next, ftT.then, ftT.last] : n === 3 ? [ftT.first, ftT.then, ftT.now] : [ftT.first, ftT.then];
   const rows = ftKeys(n);
   const labelPx = n === 4 ? 14 : n === 3 ? 16 : 19;
-  const shownTitle = useLocalizedTitle();
 
   // Older schedules kept their cards in a cut-out strip under one board.
   // Move them onto the boards once so nothing disappears.
@@ -933,7 +960,7 @@ function FirstThenPage({ pageIdx, onEmptySlotTap }: { pageIdx: number; justDropp
       className="shrink-0 bg-white shadow-[0_4px_32px_rgba(0,0,0,0.22)] flex flex-col overflow-hidden relative box-border"
       style={{ width: A4_PORTRAIT.width, height: A4_PORTRAIT.height, padding: "24px 32px 20px" }}
     >
-      <h2 className="shrink-0 text-center font-serif text-[24px] text-[#5A8A3C] leading-tight mb-3">{shownTitle}</h2>
+      <EditableTitle pageIdx={pageIdx} className="shrink-0 text-center font-serif text-[24px] text-[#5A8A3C] leading-tight mb-3" />
 
       {/* Several boards per page, cut lines between, all in one row each. */}
       <div className="flex-1 min-h-0 flex flex-col">
@@ -960,7 +987,6 @@ function FirstThenPage({ pageIdx, onEmptySlotTap }: { pageIdx: number; justDropp
 // a 3×3 grid of cut-out cards below. Used for pointing/handing, not scheduling.
 function IWantPage({ pageIdx, justDroppedSlot, onEmptySlotTap }: { pageIdx: number; justDroppedSlot: string | null; onEmptySlotTap?: () => void }) {
   const isPaid = useIsPaid();
-  const shownTitle = useLocalizedTitle();
   const pages = useScheduleState((s) => s.pages);
   const page = pages[pageIdx] as ColumnPageData;
   const targetCards = page?.columns?.["target"] || [];
@@ -982,9 +1008,7 @@ function IWantPage({ pageIdx, justDroppedSlot, onEmptySlotTap }: { pageIdx: numb
       {/* Full-bleed header band: phrase + target slot, matching the other
           schedule types' header treatment */}
       <div className="shrink-0 bg-[#F4F6EF] border-b-2 border-[#C5D2B8] px-8 pt-10 pb-8 flex items-center justify-between gap-6">
-        <h2 className="font-serif text-[92px] text-[#5A8A3C] leading-[1.05] min-w-0 break-words">
-          {shownTitle}
-        </h2>
+        <EditableTitle pageIdx={pageIdx} className="font-serif text-[92px] text-[#5A8A3C] leading-[1.05] min-w-0 break-words" />
         <div
           ref={setNodeRef}
           style={{ width: IW_DIM.w, height: IW_DIM.h }}

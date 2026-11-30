@@ -13,10 +13,14 @@ export interface CardRef {
 
 export interface DailyPageData {
   slots: (CardRef | null)[];
+  /** Per-page title override; falls back to the schedule title when unset */
+  title?: string;
 }
 
 export interface ColumnPageData {
   columns: Record<string, CardRef[]>;
+  /** Per-page title override; falls back to the schedule title when unset */
+  title?: string;
 }
 
 export type PageData = DailyPageData | ColumnPageData;

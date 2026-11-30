@@ -50,6 +50,8 @@ interface ScheduleState {
 
   // Actions
   setTitle: (title: string) => void;
+  /** Set (or clear, with undefined) one page's own title */
+  setPageTitle: (pageIdx: number, title: string | undefined) => void;
   setScheduleType: (type: ScheduleType) => void;
   setLanguage: (lang: Language) => void;
   setGender: (gender: Gender) => void;
@@ -109,6 +111,15 @@ export const useScheduleState = create<ScheduleState>((set, get) => ({
   isDirty: false,
 
   setTitle: (title) => set({ title, isDirty: true }),
+  setPageTitle: (pageIdx, title) => {
+    const pages = [...get().pages];
+    if (!pages[pageIdx]) return;
+    const page = { ...pages[pageIdx] };
+    if (title === undefined) delete page.title;
+    else page.title = title;
+    pages[pageIdx] = page;
+    set({ pages, isDirty: true });
+  },
   setScheduleType: (scheduleType) => {
     const TYPE_TITLES: Record<string, string> = {
       daily: "Daily Schedule",
