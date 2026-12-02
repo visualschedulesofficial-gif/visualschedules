@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { SiteTopBar } from "@/components/schedule/BuilderTopBar";
 import { getEnv, requireAdmin } from "@/lib/admin-auth";
-import { listCards, listCategories } from "@/lib/visual-cards/db";
+import { loadVisibleCards } from "@/lib/visual-cards/db";
 import { VisualCardsClient } from "@/components/visual-cards/VisualCardsClient";
 import type { VcCard, VcCategory } from "@/lib/visual-cards/langs";
 
@@ -21,10 +21,7 @@ export default async function VisualCardsPage() {
   const isAdmin = await requireAdmin(env);
   if (env.DB) {
     try {
-      [categories, cards] = await Promise.all([listCategories(env.DB), listCards(env.DB, { withMediaOnly: !isAdmin })]);
-      if (!isAdmin) {
-        categories = categories.filter((c) => c.withMedia > 0).map((c) => ({ ...c, total: c.withMedia }));
-      }
+      ({ categories, cards } = await loadVisibleCards(env.DB, isAdmin));
     } catch {}
   }
   return (
