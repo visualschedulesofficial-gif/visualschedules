@@ -23,6 +23,8 @@ import {
 } from "@/lib/card-data";
 import { getPrefs, setPrefs, getDlFormat, type Prefs } from "@/lib/prefs";
 import { scheduleCardIds, readDone } from "@/lib/schedule-steps";
+import { VisualCardsClient } from "@/components/visual-cards/VisualCardsClient";
+import type { VcCard, VcCategory } from "@/lib/visual-cards/langs";
 import { openScheduleForEdit } from "@/lib/open-for-edit";
 
 type User = { id: string; email: string | null; role: string };
@@ -39,7 +41,7 @@ type Starter = { id: string; title: string; scheduleType: string; gender?: strin
 type DFile = { id: string; variant: string; label: string | null; file_url: string; preview_url: string | null; character: string | null; language: string | null };
 type DItem = { id: string; title: string; files: DFile[] };
 type DBundle = { id: string; title: string; items: DItem[] };
-type Tab = "today" | "schedules" | "library" | "profile";
+type Tab = "today" | "schedules" | "cards" | "library" | "profile";
 
 const TYPE_LABELS: Record<string, string> = {
   mini: "My Schedule", daily: "Daily", weekly: "Weekly", custom: "Custom",
@@ -370,6 +372,8 @@ export function MobileHome({ user, schedules, loading, onDelete }: {
           />
         )}
 
+        {tab === "cards" && <CardsTab />}
+
         {tab === "library" && <LibraryTab prefs={prefs} updatePrefs={updatePrefs} />}
 
         {tab === "profile" && (
@@ -381,6 +385,7 @@ export function MobileHome({ user, schedules, loading, onDelete }: {
         {([
           ["today", "Today", <path key="p" d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />],
           ["schedules", "Schedules", <path key="p" d="M3 8a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM8 3v4M16 3v4M3 10h18" />],
+          ["cards", "Cards", <path key="p" d="M4 6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM19 7v11a3 3 0 0 1-3 3M7.5 9h5" />],
           ["library", "Library", <path key="p" d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11" />],
           ["profile", "Profile", <path key="p" d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0" />],
         ] as const).map(([key, label, icon]) => {
@@ -502,6 +507,22 @@ function ScheduleRow({ s, menuOpen, onOpen, onMenu, onRename, onDelete, onEdit, 
       )}
     </div>
   );
+}
+
+/* ───────────────────────── Cards ───────────────────────── */
+
+function CardsTab() {
+  const [data, setData] = useState<{ categories: VcCategory[]; cards: VcCard[]; isAdmin: boolean } | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    fetch("/api/visual-cards", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => setData({ categories: d.categories || [], cards: d.cards || [], isAdmin: !!d.isAdmin }))
+      .catch(() => setFailed(true));
+  }, []);
+  if (failed) return <p className="text-[16px] text-ink-2 py-10 text-center">Couldn&apos;t load cards. Please check your connection.</p>;
+  if (!data) return <p className="text-[16px] text-ink-2 py-10 text-center">Loading cards…</p>;
+  return <VisualCardsClient categories={data.categories} cards={data.cards} isAdmin={data.isAdmin} embedded />;
 }
 
 /* ───────────────────────── Library ───────────────────────── */

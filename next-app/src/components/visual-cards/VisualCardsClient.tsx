@@ -6,7 +6,18 @@ import { CardMedia, LangPicker, VC_FONT, makeCardsPdf, speak, tintFor, useIndicF
 
 const PREF_KEY = "vc_langs";
 
-export function VisualCardsClient({ categories, cards, isAdmin }: { categories: VcCategory[]; cards: VcCard[]; isAdmin: boolean }) {
+export function VisualCardsClient({
+  categories,
+  cards,
+  isAdmin,
+  embedded = false,
+}: {
+  categories: VcCategory[];
+  cards: VcCard[];
+  isAdmin: boolean;
+  // Inside the mobile app shell, which already scrolls and pads its tabs.
+  embedded?: boolean;
+}) {
   useIndicFonts();
   const [lang1, setLang1] = useState<VcLang>("en");
   const [lang2, setLang2] = useState<VcLang | "">("hi");
@@ -41,7 +52,8 @@ export function VisualCardsClient({ categories, cards, isAdmin }: { categories: 
       else u.searchParams.delete("c");
       window.history.replaceState(null, "", u);
     } catch {}
-    document.getElementById("vc-scroll")?.scrollTo({ top: 0 });
+    const el = document.getElementById("vc-scroll");
+    (embedded ? el?.parentElement : el)?.scrollTo({ top: 0 });
   };
 
   const catIndex = categories.findIndex((c) => c.id === catId);
@@ -61,8 +73,8 @@ export function VisualCardsClient({ categories, cards, isAdmin }: { categories: 
   };
 
   return (
-    <div id="vc-scroll" className={`flex-1 min-h-0 overflow-y-auto ${VC_FONT}`}>
-      <div className="max-w-[1240px] mx-auto px-4 md:px-8 py-6 md:py-10">
+    <div id="vc-scroll" className={`${embedded ? "" : "flex-1 min-h-0 overflow-y-auto"} ${VC_FONT}`}>
+      <div className={embedded ? "" : "max-w-[1240px] mx-auto px-4 md:px-8 py-6 md:py-10"}>
         <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-6">
           <div className="min-w-0">
             {cat ? (
@@ -73,7 +85,7 @@ export function VisualCardsClient({ categories, cards, isAdmin }: { categories: 
             ) : (
               <p className="text-[14px] font-semibold text-accent mb-1">Teach first words in two languages</p>
             )}
-            <h1 className="font-serif text-[30px] md:text-[40px] leading-[1.1] text-ink">
+            <h1 className={`${embedded ? "font-sans font-bold text-[26px]" : "font-serif text-[30px] md:text-[40px]"} leading-[1.1] text-ink`}>
               {cat ? `${cat.emoji} ${labelFor(cat.labels, lang1)}` : "Visual Cards"}
             </h1>
             {cat && lang2 && <p className="text-[18px] font-semibold text-ink-2 mt-1">{labelFor(cat.labels, lang2)}</p>}
@@ -108,7 +120,7 @@ export function VisualCardsClient({ categories, cards, isAdmin }: { categories: 
                   </div>
                   <p className="mt-3 text-[19px] font-bold text-ink leading-tight">{labelFor(c.labels, lang1)}</p>
                   {lang2 && <p className="text-[15px] font-semibold text-ink-2 leading-tight">{labelFor(c.labels, lang2)}</p>}
-                  <p className="text-[13px] text-ink-2 mt-1">{isAdmin ? `${c.withMedia}/${c.total} with pictures` : `${c.total} cards`}</p>
+                  <p className="text-[13px] text-ink-2 mt-1">{isAdmin ? `${c.withMedia}/${c.total} with pictures` : `${c.total} card${c.total === 1 ? "" : "s"}`}</p>
                 </button>
               ))}
             </div>

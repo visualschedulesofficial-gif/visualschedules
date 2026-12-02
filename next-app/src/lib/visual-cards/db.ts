@@ -290,3 +290,11 @@ async function workersAi(en: string, env: any): Promise<Record<string, string>> 
   );
   return out;
 }
+
+// What a viewer may see: families get only cards that have a picture or video;
+// admins get everything so they can check the set while it is being built.
+export async function loadVisibleCards(db: any, isAdmin: boolean): Promise<{ categories: VcCategory[]; cards: VcCard[] }> {
+  let [categories, cards] = await Promise.all([listCategories(db), listCards(db, { withMediaOnly: !isAdmin })]);
+  if (!isAdmin) categories = categories.filter((c) => c.withMedia > 0).map((c) => ({ ...c, total: c.withMedia }));
+  return { categories, cards };
+}
