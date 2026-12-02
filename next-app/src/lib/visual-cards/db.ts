@@ -1,6 +1,13 @@
 import { VC_LANG_CODES, cleanLabels, type VcCard, type VcCategory, type VcLabels } from "./langs";
 import { WORD_BANK, bankWords, bankLookup, rowToLabels } from "./words";
 
+const STARTER_PICTURES: [string, string][] = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"].map(
+  (w, i) => [`numbers-${w}`, `/visual-cards/numbers/${i + 1}.svg`]
+);
+
+// Bump when the word bank grows, so the admin page adds the new words once.
+const STARTER_VERSION = "2";
+
 // Tables are created on first use, like leads and the course: this database
 // was built from setup-database.sql, so the migration runner can't be relied
 // on (see deploy.yml).
@@ -29,6 +36,7 @@ export async function ensureVcTables(db: any) {
        )`
     ),
     db.prepare(`CREATE INDEX IF NOT EXISTS vc_cards_cat ON vc_cards (category_id, sort)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS vc_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`),
     // Every translation ever made or corrected, keyed by the English word, so
     // the same word is never sent to an AI twice.
     db.prepare(
@@ -134,7 +142,7 @@ export async function saveCard(
   if (!input.categoryId) throw new Error("Category is required");
   const id = input.id || `${input.categoryId.slice(0, 24)}-${slug(labels.en)}-${Date.now().toString(36)}`;
   const mediaType = ["image", "gif", "video"].includes(String(input.mediaType)) ? input.mediaType : null;
-  const url = (u: any) => (typeof u === "string" && /^(\/api\/images\/|https:\/\/)/.test(u) ? u.slice(0, 500) : null);
+  const url = (u: any) => (typeof u === "string" && /^(\/api\/images\/|\/visual-cards\/|https:\/\/)/.test(u) ? u.slice(0, 500) : null);
   const mediaUrl = url(input.mediaUrl);
   let sort = Number(input.sort);
   if (!Number.isFinite(sort)) {
@@ -178,8 +186,29 @@ export async function seedStarter(db: any): Promise<{ categories: number; cards:
       );
     });
   });
+  // Ready-made counting pictures (1 red circle, 2 red circles…). Only fills
+  // cards that have no picture, so an admin's own upload always wins.
+  STARTER_PICTURES.forEach(([id, url]) => {
+    stmts.push(
+      db.prepare("UPDATE vc_cards SET media_url = ?, media_type = 'image' WHERE id = ? AND media_url IS NULL").bind(url, id)
+    );
+  });
   for (let i = 0; i < stmts.length; i += 90) await db.batch(stmts.slice(i, i + 90));
   return { categories: WORD_BANK.length, cards };
+}
+
+// Runs from the admin page: the starter set appears by itself, and words added
+// to the bank in later versions are added once. Cards that exist are untouched.
+export async function ensureStarter(db: any): Promise<boolean> {
+  await ensureVcTables(db);
+  const row = await db.prepare("SELECT value FROM vc_meta WHERE key = 'starter_version'").first();
+  if (row?.value === STARTER_VERSION) return false;
+  await seedStarter(db);
+  await db
+    .prepare("INSERT INTO vc_meta (key, value) VALUES ('starter_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+    .bind(STARTER_VERSION)
+    .run();
+  return true;
 }
 
 async function remember(db: any, labels: VcLabels, source: string) {

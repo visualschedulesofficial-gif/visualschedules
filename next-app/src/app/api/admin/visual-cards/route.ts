@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getEnv, requireAdmin } from "@/lib/admin-auth";
 import {
+  ensureStarter,
   deleteCard,
   deleteCategory,
   listCards,
@@ -17,6 +18,7 @@ export async function GET() {
   const env = getEnv();
   if (!(await requireAdmin(env))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!env.DB) return NextResponse.json({ error: "Database unavailable" }, { status: 503 });
+  await ensureStarter(env.DB).catch(() => false);
   const [categories, cards] = await Promise.all([listCategories(env.DB), listCards(env.DB)]);
   return NextResponse.json({ categories, cards });
 }
