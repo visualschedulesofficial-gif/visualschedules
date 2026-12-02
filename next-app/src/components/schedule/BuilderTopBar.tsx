@@ -47,6 +47,7 @@ export function BuilderTopBar(_props: { placed?: number; total?: number } = {}) 
       <div className="ml-auto flex items-center gap-1">
         {pathname !== "/schedule" && <NavLink href="/schedule" label="Create" icon={<path d="M12 5v14M5 12h14" />} />}
         <NavLink href="/downloads" label="Free Schedules" icon={<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11" />} />
+        <NavLink href="/cards" label="Visual Cards" icon={<><rect x="3" y="4" width="13" height="16" rx="2.5" /><path d="M19 7v11a3 3 0 0 1-3 3H8M7 10h5" /></>} />
         <NavLink href="/blog" label="Blog" icon={<path d="M4 5h16v14H4zM8 9h8M8 13h8M8 17h5" />} />
         <NavLink href="/course" label="Course" icon={<><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M10 9.5v5l4.5-2.5z" /></>} />
         <TextSize />
