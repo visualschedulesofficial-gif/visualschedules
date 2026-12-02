@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { labelFor, type VcCard, type VcCategory, type VcLang } from "@/lib/visual-cards/langs";
+import { VC_LANGS, labelFor, type VcCard, type VcCategory, type VcLang } from "@/lib/visual-cards/langs";
 import { CardMedia, LangPicker, VC_FONT, makeCardsPdf, speak, tintFor, useIndicFonts } from "./vc-shared";
 
 const PREF_KEY = "vc_langs";
+const HIDE_KEY = "vc_hide";
 
 export function VisualCardsClient({
   categories,
@@ -205,13 +206,42 @@ function Player({
   onClose: () => void;
 }) {
   const [i, setI] = useState(Math.min(start, cards.length - 1));
+  // Hidden words turn the cards into a quiz: the child names the picture,
+  // then a tap shows the word. Hiding is remembered; showing lasts one card.
+  const [hide, setHide] = useState<{ l1: boolean; l2: boolean }>(() => {
+    try {
+      const h = JSON.parse(localStorage.getItem(HIDE_KEY) || "null");
+      return { l1: !!h?.l1, l2: !!h?.l2 };
+    } catch {
+      return { l1: false, l2: false };
+    }
+  });
+  const [revealed, setRevealed] = useState(false);
   const touchX = useRef<number | null>(null);
   const card = cards[i];
   const w1 = labelFor(card.labels, lang1);
   const w2 = lang2 ? labelFor(card.labels, lang2) : "";
   const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
+  const show1 = !hide.l1 || revealed;
+  const show2 = !hide.l2 || revealed;
+  const anyHidden = hide.l1 || (!!lang2 && hide.l2);
 
-  const go = useCallback((d: number) => setI((x) => Math.max(0, Math.min(cards.length - 1, x + d))), [cards.length]);
+  const go = useCallback(
+    (d: number) => {
+      setRevealed(false);
+      setI((x) => Math.max(0, Math.min(cards.length - 1, x + d)));
+    },
+    [cards.length]
+  );
+
+  const toggleHide = (k: "l1" | "l2") => {
+    const next = { ...hide, [k]: !hide[k] };
+    setHide(next);
+    setRevealed(false);
+    try {
+      localStorage.setItem(HIDE_KEY, JSON.stringify(next));
+    } catch {}
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -219,6 +249,7 @@ function Player({
         e.preventDefault();
         go(1);
       } else if (e.key === "ArrowLeft") go(-1);
+      else if (e.key === "Enter" || e.key === "ArrowUp") setRevealed(true);
       else if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
@@ -267,6 +298,12 @@ function Player({
         ) : <span className="w-12" />}
       </div>
 
+      <div className="flex items-center justify-center gap-2 px-4 pb-2 shrink-0 flex-wrap">
+        <span className="text-[13px] font-semibold text-ink-2">Show words:</span>
+        <WordToggle label={VC_LANGS.find((l) => l.code === lang1)?.native || lang1} on={!hide.l1} onClick={() => toggleHide("l1")} />
+        {lang2 && <WordToggle label={VC_LANGS.find((l) => l.code === lang2)?.native || lang2} on={!hide.l2} onClick={() => toggleHide("l2")} />}
+      </div>
+
       <div className="flex-1 min-h-0 flex items-center justify-center gap-3 md:gap-8 px-3 md:px-8 pb-[max(16px,env(safe-area-inset-bottom))]">
         <button className={`${nav} max-md:hidden`} onClick={() => go(-1)} disabled={i === 0} aria-label="Previous card">
           <svg className="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M15 18l-6-6 6-6" /></svg>
@@ -276,9 +313,21 @@ function Player({
           <div className="flex-1 min-h-0 w-full flex items-center justify-center">
             <CardMedia card={card} emoji={emoji} className="max-w-full max-h-full w-full h-full" />
           </div>
-          <div className="shrink-0 pt-4 text-center">
-            <p className="text-[clamp(40px,8vw,76px)] font-bold text-ink leading-[1.1] [text-wrap:balance]">{w1}</p>
-            {w2 && <p className="text-[clamp(30px,6vw,56px)] font-bold text-accent leading-[1.15] mt-1 [text-wrap:balance]">{w2}</p>}
+          <div
+            className={`shrink-0 pt-4 text-center w-full ${anyHidden && !revealed ? "cursor-pointer" : ""}`}
+            onClick={() => anyHidden && setRevealed(true)}
+          >
+            {show1 ? (
+              <p className="text-[clamp(40px,8vw,76px)] font-bold text-ink leading-[1.1] [text-wrap:balance]">{w1}</p>
+            ) : (
+              <HiddenWord big />
+            )}
+            {w2 &&
+              (show2 ? (
+                <p className="text-[clamp(30px,6vw,56px)] font-bold text-accent leading-[1.15] mt-1 [text-wrap:balance]">{w2}</p>
+              ) : (
+                <HiddenWord />
+              ))}
           </div>
         </div>
 
@@ -296,5 +345,42 @@ function Player({
         </button>
       </div>
     </div>
+  );
+}
+
+function WordToggle({ label, on, onClick }: { label: string; on: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={on}
+      className={`h-10 pl-2.5 pr-3.5 rounded-full text-[14px] font-bold flex items-center gap-1.5 border transition-colors ${
+        on ? "bg-white text-ink border-white shadow-sm" : "bg-transparent text-ink-2 border-ink-3/50"
+      }`}
+    >
+      <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        {on ? (
+          <>
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+            <circle cx="12" cy="12" r="3" />
+          </>
+        ) : (
+          <path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+        )}
+      </svg>
+      {label}
+    </button>
+  );
+}
+
+function HiddenWord({ big = false }: { big?: boolean }) {
+  return (
+    <span
+      className={`mx-auto flex items-center justify-center rounded-full border-2 border-dashed border-ink-3/60 text-ink-3 font-semibold ${
+        big ? "h-[clamp(52px,9vw,84px)] w-[min(80%,360px)] text-[17px]" : "h-[clamp(40px,7vw,64px)] w-[min(70%,300px)] text-[15px] mt-2"
+      }`}
+    >
+      Tap to show
+    </span>
   );
 }
