@@ -1,6 +1,10 @@
 import { VC_LANG_CODES, cleanLabels, type VcCard, type VcCategory, type VcLabels } from "./langs";
 import { WORD_BANK, bankWords, bankLookup, rowToLabels } from "./words";
 
+const STARTER_PICTURES: [string, string][] = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"].map(
+  (w, i) => [`numbers-${w}`, `/visual-cards/numbers/${i + 1}.svg`]
+);
+
 // Bump when the word bank grows, so the admin page adds the new words once.
 const STARTER_VERSION = "2";
 
@@ -138,7 +142,7 @@ export async function saveCard(
   if (!input.categoryId) throw new Error("Category is required");
   const id = input.id || `${input.categoryId.slice(0, 24)}-${slug(labels.en)}-${Date.now().toString(36)}`;
   const mediaType = ["image", "gif", "video"].includes(String(input.mediaType)) ? input.mediaType : null;
-  const url = (u: any) => (typeof u === "string" && /^(\/api\/images\/|https:\/\/)/.test(u) ? u.slice(0, 500) : null);
+  const url = (u: any) => (typeof u === "string" && /^(\/api\/images\/|\/visual-cards\/|https:\/\/)/.test(u) ? u.slice(0, 500) : null);
   const mediaUrl = url(input.mediaUrl);
   let sort = Number(input.sort);
   if (!Number.isFinite(sort)) {
@@ -181,6 +185,13 @@ export async function seedStarter(db: any): Promise<{ categories: number; cards:
           .bind(`${cat.id}-${slug(w.en)}`, cat.id, JSON.stringify(w), wi + 1)
       );
     });
+  });
+  // Ready-made counting pictures (1 red circle, 2 red circles…). Only fills
+  // cards that have no picture, so an admin's own upload always wins.
+  STARTER_PICTURES.forEach(([id, url]) => {
+    stmts.push(
+      db.prepare("UPDATE vc_cards SET media_url = ?, media_type = 'image' WHERE id = ? AND media_url IS NULL").bind(url, id)
+    );
   });
   for (let i = 0; i < stmts.length; i += 90) await db.batch(stmts.slice(i, i + 90));
   return { categories: WORD_BANK.length, cards };
