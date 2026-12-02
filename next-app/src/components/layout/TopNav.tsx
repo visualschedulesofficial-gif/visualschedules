@@ -8,6 +8,7 @@ import { useScheduleState } from "@/hooks/useScheduleState";
 const NAV_LINKS = [
   { href: "/schedule", label: "Create Schedule" },
   { href: "/downloads", label: "Free Schedules" },
+  { href: "/cards", label: "Visual Cards" },
   { href: "/blog", label: "Blog" },
   { href: "/course", label: "Course" },
 ];
@@ -255,6 +256,7 @@ function MobileIconBar({ user }: { user: User | null }) {
   const tabs = [
     { href: "/schedule", label: "Create", active: pathname === "/schedule" },
     { href: "/downloads", label: "Free Schedules", active: pathname?.startsWith("/downloads") || false },
+    { href: "/cards", label: "Visual Cards", active: pathname?.startsWith("/cards") || false },
     { href: "/blog", label: "Blog", active: pathname?.startsWith("/blog") || false },
     { href: "/course", label: "Course", active: pathname?.startsWith("/course") || false },
     user

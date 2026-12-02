@@ -303,3 +303,8 @@ a.bg-accent-strong {
 
 /* Bilingual card labels get a third line so the second language isn't clipped. */
 [data-bilingual].line-clamp-2, [data-bilingual] .line-clamp-2 { -webkit-line-clamp: 3; line-clamp: 3; }
+
+/* Visual Cards player: gentle slide-in when the card changes */
+@keyframes vcCardIn { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
+.vc-card-in { animation: vcCardIn 0.28s ease-out; }
+@media (prefers-reduced-motion: reduce) { .vc-card-in { animation: none; } }
