@@ -121,7 +121,7 @@ export default function AdminVisualCardsPage() {
     setBusy("seed");
     try {
       const r = await api({ action: "seed" });
-      setMsg(`Starter set added: ${r.categories} categories, ${r.cards} words. Existing cards were kept.`);
+      setMsg(`Starter set checked: ${r.categories} categories, ${r.cards} words. Anything missing was added; existing cards and pictures were kept.`);
       await load();
     } catch (e: any) {
       setMsg(e.message);
@@ -171,7 +171,7 @@ export default function AdminVisualCardsPage() {
         <div className="m-6 p-8 bg-white border border-border rounded-xl text-center">
           <p className="text-[16px] text-ink font-semibold">No categories yet</p>
           <p className="text-[13px] text-ink-2 mt-1 mb-4">
-            Add the starter set: 21 categories and about 290 first words, already in all 7 languages. Then add pictures one by one.
+            Add the starter set: 28 categories and about 545 first words, already in all 7 languages. Then add pictures one by one.
           </p>
           <div className="flex gap-2 justify-center">
             <button className={btnDark} onClick={seed} disabled={busy === "seed"}>Add starter words</button>

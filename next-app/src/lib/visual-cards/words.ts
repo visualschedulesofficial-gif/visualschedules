@@ -3,9 +3,11 @@
 // Columns: English | Hindi | Marathi | Punjabi | Gujarati | Tamil | Telugu
 // Everyday spoken words a parent says to a child, not textbook forms.
 
+import { EXTRA_WORDS, MORE_CATEGORIES } from "./words-more";
+
 type BankCategory = { id: string; emoji: string; name: string; words: string };
 
-export const WORD_BANK: BankCategory[] = [
+const FIRST_BATCH: BankCategory[] = [
   {
     id: "fruits", emoji: "🍎", name: "Fruits|फल|फळे|ਫਲ|ફળ|பழங்கள்|పండ్లు",
     words: `apple|सेब|सफरचंद|ਸੇਬ|સફરજન|ஆப்பிள்|ఆపిల్
@@ -360,6 +362,12 @@ mug|मग|मग|ਮੱਗ|મગ|குவளை|మగ్గు
 tap|नल|नळ|ਟੂਟੀ|નળ|குழாய்|కుళాయి
 toilet|टॉयलेट|संडास|ਟਾਇਲਟ|ટોઇલેટ|கழிப்பறை|టాయిలెట్`,
   },
+];
+
+// New words go after the first batch so cards already seeded keep their order.
+export const WORD_BANK: BankCategory[] = [
+  ...FIRST_BATCH.map((c) => (EXTRA_WORDS[c.id] ? { ...c, words: `${c.words}\n${EXTRA_WORDS[c.id]}` } : c)),
+  ...MORE_CATEGORIES,
 ];
 
 const ORDER = ["en", "hi", "mr", "pa", "gu", "ta", "te"] as const;

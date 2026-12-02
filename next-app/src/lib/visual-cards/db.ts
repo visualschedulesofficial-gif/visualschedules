@@ -1,6 +1,9 @@
 import { VC_LANG_CODES, cleanLabels, type VcCard, type VcCategory, type VcLabels } from "./langs";
 import { WORD_BANK, bankWords, bankLookup, rowToLabels } from "./words";
 
+// Bump when the word bank grows, so the admin page adds the new words once.
+const STARTER_VERSION = "2";
+
 // Tables are created on first use, like leads and the course: this database
 // was built from setup-database.sql, so the migration runner can't be relied
 // on (see deploy.yml).
@@ -29,6 +32,7 @@ export async function ensureVcTables(db: any) {
        )`
     ),
     db.prepare(`CREATE INDEX IF NOT EXISTS vc_cards_cat ON vc_cards (category_id, sort)`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS vc_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`),
     // Every translation ever made or corrected, keyed by the English word, so
     // the same word is never sent to an AI twice.
     db.prepare(
@@ -180,6 +184,20 @@ export async function seedStarter(db: any): Promise<{ categories: number; cards:
   });
   for (let i = 0; i < stmts.length; i += 90) await db.batch(stmts.slice(i, i + 90));
   return { categories: WORD_BANK.length, cards };
+}
+
+// Runs from the admin page: the starter set appears by itself, and words added
+// to the bank in later versions are added once. Cards that exist are untouched.
+export async function ensureStarter(db: any): Promise<boolean> {
+  await ensureVcTables(db);
+  const row = await db.prepare("SELECT value FROM vc_meta WHERE key = 'starter_version'").first();
+  if (row?.value === STARTER_VERSION) return false;
+  await seedStarter(db);
+  await db
+    .prepare("INSERT INTO vc_meta (key, value) VALUES ('starter_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+    .bind(STARTER_VERSION)
+    .run();
+  return true;
 }
 
 async function remember(db: any, labels: VcLabels, source: string) {
